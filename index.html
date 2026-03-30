@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Traffic Light Controller</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root {
+  --bg1:#010d1f;
+  --panel:#071e3d;
+  --panel2:#0a2548;
+  --border:#0e3670;
+  --border2:#1a4d94;
+  --accent:#4d8dff;
+  --accent2:#1a5ccc;
+  --text:#d0e4ff;
+  --muted:#4a6a9a;
+  --dimmer:#273d5e;
+
+  --red-off:#1a0505;
+  --red-dim:#3d0a0a;
+  --red-on:#ff3333;
+  --red-mid:#cc1a1a;
+  --red-glow:rgba(255,50,50,0.6);
+
+  --ylw-off:#1a1000;
+  --ylw-dim:#3d2800;
+  --ylw-on:#ffcc00;
+  --ylw-mid:#cc9900;
+  --ylw-glow:rgba(255,204,0,0.6);
+
+  --grn-off:#001a08;
+  --grn-dim:#003d12;
+  --grn-on:#00ff6e;
+  --grn-mid:#00cc55;
+  --grn-glow:rgba(0,255,110,0.6);
+
+  --mono:'Share Tech Mono',monospace;
+  --head:'Rajdhani',sans-serif;
+}
+
+body {
+  background: radial-gradient(ellipse at 30% 20%, #062d5c 0%, #031a38 40%, #010d1f 100%);
+  background-attachment:fixed;
+  min-height:100vh;
+  color:var(--text);
+  font-family:var(--head);
+  display:grid;
+  grid-template-rows:auto 1fr auto;
+  grid-template-areas:"hdr" "main" "foot";
+}
+
+/* HEADER */
+header {
+  grid-area:hdr;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 32px;
+  border-bottom:1px solid var(--border);
+  background:rgba(1,13,31,0.75);
+  backdrop-filter:blur(10px);
+  flex-wrap:wrap;gap:12px;
+}
+.brand{display:flex;align-items:center;gap:12px;}
+.brand-icon{display:flex;flex-direction:column;gap:3px;padding:5px 7px;background:var(--panel2);border:1px solid var(--border2);border-radius:6px;}
+.brand-dot{width:8px;height:8px;border-radius:50%;}
+.brand-dot.r{background:var(--red-on);box-shadow:0 0 6px var(--red-glow);}
+.brand-dot.y{background:var(--ylw-on);box-shadow:0 0 6px var(--ylw-glow);}
+.brand-dot.g{background:var(--grn-on);box-shadow:0 0 6px var(--grn-glow);}
+.brand-name{font-size:1.3rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#fff;}
+.brand-sub{font-family:var(--mono);font-size:.63rem;color:var(--muted);letter-spacing:.08em;margin-top:1px;}
+.status-pill{display:flex;align-items:center;gap:8px;padding:7px 14px;background:var(--panel);border:1px solid var(--border);border-radius:20px;font-family:var(--mono);font-size:.7rem;color:var(--muted);}
+#conn-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);transition:background .3s,box-shadow .3s;flex-shrink:0;}
+#conn-dot.ok{background:var(--grn-on);box-shadow:0 0 8px var(--grn-glow);}
+#conn-dot.err{background:var(--red-on);box-shadow:0 0 8px var(--red-glow);}
+
+/* MAIN GRID */
+main{
+  grid-area:main;
+  display:grid;
+  grid-template-columns:1fr 310px;
+  min-height:calc(100vh - 72px);
+}
+@media(max-width:800px){main{grid-template-columns:1fr;grid-template-rows:auto auto;}}
+
+/* LEFT STAGE */
+.tl-stage{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:40px 20px;position:relative;overflow:hidden;
+}
+/* Road surface */
+.tl-stage::before{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:36%;
+  background:linear-gradient(to bottom,#0a1520,#06101a);
+  border-top:2px solid #0e2040;
+}
+/* Center lane markings */
+.tl-stage::after{
+  content:'';position:absolute;bottom:16%;left:0;right:0;height:4px;
+  background:repeating-linear-gradient(90deg,transparent 0,transparent 28px,rgba(255,210,0,.35) 28px,rgba(255,210,0,.35) 65px);
+}
+.ground-shadow{
+  position:absolute;bottom:35%;left:50%;transform:translateX(-50%);
+  width:90px;height:16px;
+  background:rgba(0,0,0,.55);
+  border-radius:50%;filter:blur(7px);
+}
+
+/* POLE ASSEMBLY */
+.tl-assembly{position:relative;display:flex;flex-direction:column;align-items:center;z-index:2;}
+
+.housing{
+  width:108px;
+  background:linear-gradient(165deg,#162338 0%,#0c1828 45%,#07101e 100%);
+  border:1.5px solid #1f3d6b;
+  border-radius:16px;
+  padding:16px 18px;
+  display:flex;flex-direction:column;gap:12px;
+  position:relative;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.04),
+    inset 0 -2px 0 rgba(0,0,0,.5),
+    0 24px 70px rgba(0,0,0,.75),
+    0 4px 24px rgba(0,0,0,.5);
+}
+/* Top mount bracket */
+.housing::before{
+  content:'';position:absolute;top:-12px;left:50%;transform:translateX(-50%);
+  width:24px;height:12px;
+  background:linear-gradient(90deg,#0c1828,#1f3d6b,#0c1828);
+  border-radius:5px 5px 0 0;
+  border:1px solid #1f3d6b;border-bottom:none;
+}
+/* Side grooves */
+.housing::after{
+  content:'';position:absolute;inset:8px 5px;
+  border-left:1px solid rgba(255,255,255,.025);
+  border-right:1px solid rgba(255,255,255,.025);
+  pointer-events:none;border-radius:12px;
+}
+
+/* Visor hood per lamp */
+.visor{position:relative;}
+.visor::before{
+  content:'';position:absolute;
+  top:-8px;left:-5px;right:-5px;height:11px;
+  background:linear-gradient(to bottom,#0f1e30,#08131f);
+  border-radius:5px 5px 0 0;
+  border:1px solid #1a3050;border-bottom:none;z-index:2;
+}
+
+/* BULB */
+.bulb{
+  width:72px;height:72px;
+  border-radius:50%;
+  border:2px solid rgba(0,0,0,.65);
+  position:relative;overflow:hidden;
+  transition:background .35s,box-shadow .4s,border-color .35s;
+}
+.bulb.red   {background:radial-gradient(circle at 36% 34%,var(--red-dim),var(--red-off));}
+.bulb.yellow{background:radial-gradient(circle at 36% 34%,var(--ylw-dim),var(--ylw-off));}
+.bulb.green {background:radial-gradient(circle at 36% 34%,var(--grn-dim),var(--grn-off));}
+
+.bulb.red.lit{
+  background:radial-gradient(circle at 36% 34%,#ff9090,var(--red-on) 44%,var(--red-mid));
+  box-shadow:0 0 20px 5px var(--red-glow),0 0 55px 14px rgba(255,50,50,.22),inset 0 0 18px rgba(255,255,255,.18);
+  border-color:rgba(255,80,80,.45);
+}
+.bulb.yellow.lit{
+  background:radial-gradient(circle at 36% 34%,#fff0a0,var(--ylw-on) 44%,var(--ylw-mid));
+  box-shadow:0 0 20px 5px var(--ylw-glow),0 0 55px 14px rgba(255,210,0,.22),inset 0 0 18px rgba(255,255,255,.18);
+  border-color:rgba(255,220,0,.45);
+}
+.bulb.green.lit{
+  background:radial-gradient(circle at 36% 34%,#90ffca,var(--grn-on) 44%,var(--grn-mid));
+  box-shadow:0 0 20px 5px var(--grn-glow),0 0 55px 14px rgba(0,255,110,.22),inset 0 0 18px rgba(255,255,255,.18);
+  border-color:rgba(0,255,110,.45);
+}
+/* Specular shine */
+.bulb::before{
+  content:'';position:absolute;top:10%;left:18%;
+  width:32%;height:26%;
+  background:rgba(255,255,255,.13);
+  border-radius:50%;transform:rotate(-30deg);pointer-events:none;
+}
+.bulb::after{
+  content:'';position:absolute;bottom:11%;right:14%;
+  width:18%;height:14%;
+  background:rgba(255,255,255,.06);
+  border-radius:50%;pointer-events:none;
+}
+
+/* POLE */
+.pole{
+  width:14px;height:190px;
+  background:linear-gradient(90deg,#162030 0%,#243f5e 30%,#2e5070 50%,#243f5e 70%,#162030 100%);
+  border-radius:3px;margin-top:-3px;position:relative;
+}
+.pole::after{
+  content:'';position:absolute;top:0;left:3px;right:3px;bottom:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.05),transparent);
+  border-radius:2px;
+}
+.pole-base{
+  width:36px;height:11px;
+  background:linear-gradient(90deg,#0d1e30,#1a3550,#0d1e30);
+  border-radius:3px;margin-top:-1px;
+}
+
+/* STATUS STRIP */
+.tl-statusbar{
+  margin-top:22px;
+  display:flex;gap:10px;
+  font-family:var(--mono);font-size:.66rem;letter-spacing:.1em;
+}
+.tl-stat{
+  padding:4px 12px;border-radius:4px;
+  border:1px solid var(--border);color:var(--muted);
+  background:var(--panel);transition:all .25s;text-transform:uppercase;
+}
+.tl-stat.r.on{color:var(--red-on);border-color:rgba(255,50,50,.4);background:rgba(255,30,30,.08);}
+.tl-stat.y.on{color:var(--ylw-on);border-color:rgba(255,204,0,.4);background:rgba(255,180,0,.08);}
+.tl-stat.g.on{color:var(--grn-on);border-color:rgba(0,255,110,.4);background:rgba(0,200,80,.08);}
+
+/* MODE CHIP */
+.mode-chip{
+  margin-top:12px;padding:5px 18px;border-radius:20px;
+  font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;
+  border:1px solid var(--border2);color:var(--accent);
+  background:rgba(77,141,255,.07);
+  display:flex;align-items:center;gap:8px;transition:all .3s;
+}
+.mode-chip.auto{
+  color:var(--ylw-on);border-color:rgba(255,204,0,.4);background:rgba(255,180,0,.07);
+}
+.spin{width:8px;height:8px;border:1.5px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite;display:none;}
+.mode-chip.auto .spin{display:block;}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* RIGHT PANEL */
+.right-panel{
+  background:linear-gradient(180deg,#05152e 0%,#04112a 100%);
+  border-left:1px solid var(--border);
+  display:flex;flex-direction:column;
+  padding:26px 20px;gap:22px;overflow-y:auto;
+}
+.section-label{
+  font-family:var(--mono);font-size:.62rem;
+  letter-spacing:.18em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:12px;
+  display:flex;align-items:center;gap:8px;
+}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* TOGGLES */
+.light-toggles{display:flex;flex-direction:column;gap:9px;}
+.ltog{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 15px;border-radius:10px;
+  background:var(--panel);border:1px solid var(--border);
+  cursor:pointer;transition:border-color .2s;user-select:none;
+  position:relative;overflow:hidden;
+}
+.ltog::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px 0 0 3px;transition:background .25s;}
+.ltog.r::before{background:var(--red-dim);}
+.ltog.y::before{background:var(--ylw-dim);}
+.ltog.g::before{background:var(--grn-dim);}
+.ltog.r.on::before{background:var(--red-on);}
+.ltog.y.on::before{background:var(--ylw-on);}
+.ltog.g.on::before{background:var(--grn-on);}
+.ltog:hover{border-color:var(--border2);}
+.ltog.disabled{opacity:.3;pointer-events:none;}
+
+.ltog-info{display:flex;align-items:center;gap:10px;}
+.swatch{width:10px;height:10px;border-radius:50%;transition:box-shadow .25s;}
+.ltog.r .swatch{background:var(--red-dim);}
+.ltog.y .swatch{background:var(--ylw-dim);}
+.ltog.g .swatch{background:var(--grn-dim);}
+.ltog.r.on .swatch{background:var(--red-on);box-shadow:0 0 8px var(--red-glow);}
+.ltog.y.on .swatch{background:var(--ylw-on);box-shadow:0 0 8px var(--ylw-glow);}
+.ltog.g.on .swatch{background:var(--grn-on);box-shadow:0 0 8px var(--grn-glow);}
+.ltog-name{font-size:.95rem;font-weight:600;letter-spacing:.04em;color:var(--text);}
+
+/* Switch */
+.sw{width:42px;height:22px;border-radius:11px;background:#0a1e36;border:1px solid var(--border2);position:relative;transition:background .2s;flex-shrink:0;}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#3a5070;transition:transform .2s,background .2s;}
+.on .sw{background:var(--accent2);border-color:var(--accent);}
+.on .sw::after{transform:translateX(20px);background:#fff;}
+
+/* MODE */
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.mbtn{
+  padding:13px 0;border-radius:8px;
+  border:1px solid var(--border);background:var(--panel);
+  color:var(--muted);font-family:var(--mono);font-size:.78rem;
+  letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:all .2s;
+}
+.mbtn:hover{border-color:var(--border2);color:var(--text);}
+.mbtn.active{background:var(--accent2);border-color:var(--accent);color:#fff;box-shadow:0 0 20px rgba(77,141,255,.28);}
+
+/* LOG */
+.log-wrap{flex:1;display:flex;flex-direction:column;min-height:120px;}
+.log-box{
+  flex:1;background:#020d1c;border:1px solid var(--border);border-radius:8px;
+  padding:10px 12px;font-family:var(--mono);font-size:.65rem;
+  overflow-y:auto;display:flex;flex-direction:column-reverse;gap:3px;
+  min-height:100px;
+}
+.log-box::-webkit-scrollbar{width:3px;}
+.log-box::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+.log-box span{display:block;line-height:1.55;color:#3a5575;}
+.log-box span.ok{color:var(--grn-on);}
+.log-box span.err{color:var(--red-on);}
+.log-box span.info{color:var(--accent);}
+
+/* FOOTER */
+footer{grid-area:foot;text-align:center;padding:9px;font-family:var(--mono);font-size:.58rem;color:var(--dimmer);border-top:1px solid var(--border);letter-spacing:.08em;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-icon">
+      <div class="brand-dot r"></div>
+      <div class="brand-dot y"></div>
+      <div class="brand-dot g"></div>
+    </div>
+    <div>
+      <div class="brand-name">TrafficOS</div>
+      <div class="brand-sub">ESP32 · SUPABASE · REALTIME</div>
+    </div>
+  </div>
+  <div class="status-pill">
+    <div id="conn-dot"></div>
+    <span id="status-txt">Initializing…</span>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT: Cinematic traffic light -->
+  <div class="tl-stage">
+    <div class="tl-assembly">
+      <div class="housing">
+        <div class="visor"><div class="bulb red"    id="bulb-red"></div></div>
+        <div class="visor"><div class="bulb yellow" id="bulb-yellow"></div></div>
+        <div class="visor"><div class="bulb green"  id="bulb-green"></div></div>
+      </div>
+      <div class="pole"></div>
+      <div class="pole-base"></div>
+    </div>
+    <div class="ground-shadow"></div>
+    <div class="tl-statusbar">
+      <div class="tl-stat r" id="stat-r">Red</div>
+      <div class="tl-stat y" id="stat-y">Yellow</div>
+      <div class="tl-stat g" id="stat-g">Green</div>
+    </div>
+    <div class="mode-chip" id="mode-chip">
+      <div class="spin"></div>
+      <span id="mode-label">Manual</span>
+    </div>
+  </div>
+
+  <!-- RIGHT: Controls -->
+  <div class="right-panel">
+    <div>
+      <div class="section-label">Signal Control</div>
+      <div class="light-toggles">
+        <div class="ltog r" id="tog-r" onclick="toggleLight('red')">
+          <div class="ltog-info"><div class="swatch"></div><div class="ltog-name">Red</div></div>
+          <div class="sw" id="sw-r"></div>
+        </div>
+        <div class="ltog y" id="tog-y" onclick="toggleLight('yellow')">
+          <div class="ltog-info"><div class="swatch"></div><div class="ltog-name">Yellow</div></div>
+          <div class="sw" id="sw-y"></div>
+        </div>
+        <div class="ltog g" id="tog-g" onclick="toggleLight('green')">
+          <div class="ltog-info"><div class="swatch"></div><div class="ltog-name">Green</div></div>
+          <div class="sw" id="sw-g"></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="section-label">Operation Mode</div>
+      <div class="mode-grid">
+        <button class="mbtn" id="btn-manual" onclick="setMode('manual')">Manual</button>
+        <button class="mbtn" id="btn-auto"   onclick="setMode('auto')">Auto</button>
+      </div>
+    </div>
+    <div class="log-wrap">
+      <div class="section-label">Activity Log</div>
+      <div class="log-box" id="log"></div>
+    </div>
+  </div>
+</main>
+
+<footer>TRAFFIC LIGHT CONTROL SYSTEM &nbsp;·&nbsp; ESP32 + SUPABASE &nbsp;·&nbsp; v2.0</footer>
+
+<script>
+const SUPABASE_URL='https://xyihdtagtxfscdvoeczk.supabase.co';
+const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh5aWhkdGFndHhmc2Nkdm9lY3prIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ4NTkxMDYsImV4cCI6MjA5MDQzNTEwNn0.d-324NGb_7cjvqn-fFtFC-6zWQjCG1v09xu7hM_J_mc';
+const ENDPOINT=`${SUPABASE_URL}/rest/v1/traffic_light_controls?id=eq.1`;
+const POLL_MS=1500;
+const HDR={'apikey':SUPABASE_KEY,'Authorization':`Bearer ${SUPABASE_KEY}`,'Content-Type':'application/json','Prefer':'return=representation'};
+
+let state={red:false,yellow:false,green:false,mode:'manual'};
+let busy=false;
+
+function addLog(msg,type=''){
+  const box=document.getElementById('log');
+  const s=document.createElement('span');
+  s.textContent=`[${new Date().toLocaleTimeString()}] ${msg}`;
+  if(type)s.className=type;
+  box.prepend(s);
+  while(box.children.length>60)box.removeChild(box.lastChild);
+}
+
+function render(s){
+  const map={red:'r',yellow:'y',green:'g'};
+  Object.entries(map).forEach(([color,short])=>{
+    const on=s[color];
+    document.getElementById('bulb-'+color).classList.toggle('lit',on);
+    document.getElementById('tog-'+short).classList.toggle('on',on);
+    document.getElementById('stat-'+short).classList.toggle('on',on);
+  });
+  const isAuto=s.mode==='auto';
+  document.getElementById('btn-manual').classList.toggle('active',!isAuto);
+  document.getElementById('btn-auto').classList.toggle('active',isAuto);
+  ['tog-r','tog-y','tog-g'].forEach(id=>document.getElementById(id).classList.toggle('disabled',isAuto));
+  const chip=document.getElementById('mode-chip');
+  chip.className='mode-chip'+(isAuto?' auto':'');
+  document.getElementById('mode-label').textContent=isAuto?'Auto sequence':'Manual';
+}
+
+async function fetchState(){
+  try{
+    const res=await fetch(ENDPOINT,{headers:HDR});
+    if(!res.ok)throw new Error(`HTTP ${res.status}`);
+    const rows=await res.json();
+    if(!rows.length)throw new Error('Row id=1 not found');
+    const r=rows[0];
+    state={red:r.red,yellow:r.yellow,green:r.green,mode:r.mode};
+    render(state);
+    document.getElementById('conn-dot').className='ok';
+    document.getElementById('status-txt').textContent=`Synced ${new Date().toLocaleTimeString()}`;
+  }catch(e){
+    document.getElementById('conn-dot').className='err';
+    document.getElementById('status-txt').textContent='Connection error';
+    addLog(e.message,'err');
+  }
+}
+
+async function patch(payload){
+  if(busy)return;busy=true;
+  try{
+    const res=await fetch(ENDPOINT,{method:'PATCH',headers:HDR,body:JSON.stringify(payload)});
+    if(!res.ok)throw new Error(`HTTP ${res.status}`);
+    const rows=await res.json();
+    if(rows.length){const r=rows[0];state={red:r.red,yellow:r.yellow,green:r.green,mode:r.mode};render(state);}
+    addLog(`SET ${JSON.stringify(payload)}`,'ok');
+  }catch(e){addLog(e.message,'err');}
+  finally{busy=false;}
+}
+
+function toggleLight(color){if(state.mode!=='manual')return;patch({[color]:!state[color]});}
+function setMode(mode){if(state.mode===mode)return;addLog(`Mode → ${mode}`,'info');patch({mode});}
+
+fetchState();
+setInterval(fetchState,POLL_MS);
+</script>
+</body>
+</html>
